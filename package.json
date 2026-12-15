@@ -1,0 +1,14 @@
+{
+  "name": "lost-found-sdc",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "migrate": "node server/scripts/migrate.js",
+    "seed": "node server/scripts/seed.js",
+    "set-password": "node server/scripts/set-password.js",
+    "reset-data": "node server/scripts/reset-data.js",
+    "create-user": "node server/scripts/create-user.js"
+  }
+}

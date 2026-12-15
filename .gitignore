@@ -1,0 +1,42 @@
+# Secrets: every .env file at any depth (incl. server/.env); only the templates are committed
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+dist/
+dist-ssr/
+build/
+coverage/
+*.local
+
+# Uploaded photos (user data). Keep the empty folder via .gitkeep.
+server/uploads/*
+!server/uploads/.gitkeep
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor settings (personal)
+.vscode/
+.idea/
+*.swp
+*.suo
+
+# AI assistant files (local only)
+CLAUDE.md
+.claude/
+
+# AI prompt template (local only)
+PROMPT.md
