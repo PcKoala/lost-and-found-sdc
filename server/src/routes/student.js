@@ -3,7 +3,7 @@
 import { Router } from 'express';
 import { query, withTransaction } from '../db.js';
 import { requireStudent } from '../auth.js';
-import { FIRST_PHOTO, HttpError, escapeLike, toId } from '../http.js';
+import { FIRST_PHOTO, HttpError, PROOF_PHOTO_URL, escapeLike, toId } from '../http.js';
 import { Validator } from '../validate.js';
 import { photoUpload } from '../uploads.js';
 
@@ -44,13 +44,29 @@ router.get('/lost-items', async (req, res) => {
   res.json(rows);
 });
 
+// Shared history uses only item fields. Unverified finds and private claims stay off this feed.
+router.get('/history', async (_req, res) => {
+  const { rows } = await query(`
+    SELECT 'Lost' AS type, id_laporan_hilang AS id, nama_barang, foto,
+           tanggal_kehilangan AS tanggal, lokasi_kehilangan AS lokasi,
+           status_laporan AS status, dibuat_pada
+    FROM laporan_kehilangan
+    UNION ALL
+    SELECT 'Found', b.id_barang, b.nama_barang, ${FIRST_PHOTO},
+           t.tanggal_ditemukan, t.lokasi_ditemukan, b.status_barang, t.dibuat_pada
+    FROM barang b JOIN laporan_temuan t ON t.id_laporan_temuan = b.id_laporan_temuan
+    WHERE t.status_laporan = 'diterima'
+    ORDER BY dibuat_pada DESC, type, id DESC`);
+  res.json(rows);
+});
+
 // Everything for My Status.
 router.get('/me/status', async (req, res) => {
   const { nim } = req.student;
   const [claims, lost, found] = await Promise.all([
     query(
       `SELECT k.id_klaim, k.id_barang, k.status_klaim, k.tanggal_klaim, k.tanggal_serah_terima,
-              k.bukti_kepemilikan, k.ciri_khusus, k.waktu_lokasi_hilang,
+              k.bukti_kepemilikan, k.ciri_khusus, k.waktu_lokasi_hilang, ${PROOF_PHOTO_URL} AS bukti_foto_url,
               k.tanggal_klaim::text AS dibuat_pada, b.nama_barang, ${FIRST_PHOTO} AS foto
        FROM klaim k JOIN barang b ON b.id_barang = k.id_barang
        WHERE k.nim = $1 ORDER BY k.id_klaim DESC`,
@@ -146,12 +162,14 @@ router.post('/me/found-reports', photoUpload({ required: true }), async (req, re
 
 const ACTIVE_CLAIM = ['diperiksa', 'disetujui'];
 
-router.post('/me/claims', async (req, res) => {
+// Multipart form: text fields + optional proof photo "bukti_foto" (jpg/png/webp, max 5 MB).
+// The photo is private (see uploads.js and routes/claims.js). A JSON body without a photo still works.
+router.post('/me/claims', photoUpload({ field: 'bukti_foto', private: true }), async (req, res) => {
   const v = new Validator(req.body);
   v.id('id_barang', 'Item');
   v.text('ciri_khusus', 'Details only the owner would know', { min: 10, max: 1000 });
   v.text('waktu_lokasi_hilang', 'When and where it was lost', { min: 3, max: 200 });
-  v.text('bukti_kepemilikan', 'Proof of ownership', { min: 3, max: 1000 });
+  v.text('bukti_kepemilikan', 'Proof of ownership (description)', { min: 3, max: 1000 });
   const d = v.done();
   const { nim } = req.student;
 
@@ -172,11 +190,11 @@ router.post('/me/claims', async (req, res) => {
     );
     if (rowCount) throw new HttpError(409, 'You already submitted a claim for this item.');
     const { rows } = await c.query(
-      `INSERT INTO klaim (nim, id_barang, bukti_kepemilikan, ciri_khusus, waktu_lokasi_hilang)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO klaim AS k (nim, id_barang, bukti_kepemilikan, ciri_khusus, waktu_lokasi_hilang, bukti_foto)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING id_klaim, id_barang, status_klaim, tanggal_klaim, tanggal_serah_terima,
-                 bukti_kepemilikan, ciri_khusus, waktu_lokasi_hilang`,
-      [nim, d.id_barang, d.bukti_kepemilikan, d.ciri_khusus, d.waktu_lokasi_hilang],
+                 bukti_kepemilikan, ciri_khusus, waktu_lokasi_hilang, ${PROOF_PHOTO_URL} AS bukti_foto_url`,
+      [nim, d.id_barang, d.bukti_kepemilikan, d.ciri_khusus, d.waktu_lokasi_hilang, req.privatePhoto ?? null],
     );
     return rows[0];
   });

@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
-import { getCategories, getLostReports, getMatchCandidates, notifyOwner } from '../api';
+import { getCategories, getLostReports, markLostFound, returnLostItem } from '../api';
 import { useApi } from '../hooks/useApi.js';
 import { formatDate } from '../utils/date.js';
 import { lostStatus } from '../utils/status.js';
 import { Badge, LoadError, Loading, Thumb } from './ui.jsx';
 import { SearchIcon } from './icons.jsx';
+import ReportChat from './ReportChat.jsx';
+import { useMessageCounts } from '../hooks/useMessageCounts.js';
 
-const STATUS_OPTIONS = [['', 'All statuses'], ['dicari', 'Searching (dicari)'], ['cocok', 'Match found (cocok)'], ['selesai', 'Completed (selesai)']];
+const STATUS_OPTIONS = [['', 'All statuses'], ['dicari', 'Searching'], ['cocok', 'Found'], ['selesai', 'Completed']];
 
-// SDC dashboard: every lost report, with the reporter's contact, and a manual match.
+// SDC dashboard: every lost report, with the reporter's contact.
 export default function LostReportsPanel() {
+  const counts = useMessageCounts();
   const [status, setStatus] = useState('');
   const [kategori, setKategori] = useState('');
   const [q, setQ] = useState('');
@@ -21,7 +24,25 @@ export default function LostReportsPanel() {
   const { data: categories } = useApi(getCategories);
   const { data: reports, loading, error } = useApi(
     () => getLostReports({ status, id_kategori: kategori, q: search }), [status, kategori, search]);
-  const [openPicker, setOpenPicker] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const [actionError, setActionError] = useState('');
+
+  async function updateReport(report, searching) {
+    setBusy(report.id_laporan_hilang);
+    setNotice('');
+    setActionError('');
+    try {
+      const action = searching ? markLostFound : returnLostItem;
+      await action(report.id_laporan_hilang);
+      setNotice(searching
+        ? `${report.nama_barang} marked as Found. ${report.nama_mahasiswa} can see the update in My Status.`
+        : `${report.nama_barang} was returned to the owner.`);
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setBusy(null);
+    }
+  }
   const [notice, setNotice] = useState('');
 
   const filtered = status !== '' || kategori !== '' || q !== '';
@@ -58,6 +79,7 @@ export default function LostReportsPanel() {
         </div>
       </div>
 
+      {actionError && <p role="alert" className="field-error">{actionError}</p>}
       {notice && <div className="notice" role="status">{notice}</div>}
       {loading && !reports && <Loading />}
       {error && <LoadError what="the lost reports" error={error} />}
@@ -67,17 +89,21 @@ export default function LostReportsPanel() {
 
       {reports?.map((r) => {
         const st = lostStatus(r);
-        const open = openPicker === r.id_laporan_hilang;
+        const searching = r.status_laporan === 'dicari';
         return (
           <div key={r.id_laporan_hilang} className="action-row lost-row">
             <Thumb src={r.foto} alt={r.nama_barang} className="thumb-sm" />
             <div className="action-text">
-              <strong>{r.nama_barang}</strong>
+              <strong>
+                <Badge tone={searching ? 'orange' : 'blue'}>{searching ? 'Lost' : 'Found'}</Badge> {r.nama_barang}
+              </strong>
               <span className="muted">
                 {r.nama_mahasiswa} · {r.nim} · reported {formatDate(r.dibuat_pada)}
               </span>
               <div className="lost-meta">
-                <Badge tone={st.tone}>{st.label}</Badge>
+                {r.status_laporan === 'cocok'
+                  ? !r.id_barang && <Badge tone="orange">Awaiting pickup</Badge>
+                  : <Badge tone={st.tone}>{st.label}</Badge>}
                 <span className="item-chip">{r.nama_kategori}</span>
                 {r.kontak_wa && <Badge tone="green">Prefers WhatsApp</Badge>}
               </div>
@@ -93,74 +119,17 @@ export default function LostReportsPanel() {
                 </dl>
               </details>
             </div>
-            {r.status_laporan === 'dicari' && (
-              <div className="btn-row">
-                <button type="button" className={`btn ${open ? 'btn-outline' : 'btn-primary'}`} aria-expanded={open}
-                  onClick={() => { setNotice(''); setOpenPicker(open ? null : r.id_laporan_hilang); }}>
-                  {open ? 'Close' : 'Match with stored item'}
+            <ReportChat staff id={r.id_laporan_hilang} count={counts[r.id_laporan_hilang]}>
+              {!r.id_barang && (searching || r.status_laporan === 'cocok') && (
+                <button type="button" className="btn btn-primary" disabled={busy !== null}
+                  onClick={() => updateReport(r, searching)}>
+                  {busy === r.id_laporan_hilang ? 'Saving...' : searching ? 'Found' : 'Mark as returned to owner'}
                 </button>
-              </div>
-            )}
-            {open && (
-              <MatchPicker report={r} onMatched={(item) => {
-                setOpenPicker(null);
-                setNotice(`Matched "${r.nama_barang}" with "${item.nama_barang}". ${r.nama_mahasiswa} was notified in the app (My Status). No email or WhatsApp is sent.`);
-              }} />
-            )}
+              )}
+            </ReportChat>
           </div>
         );
       })}
     </section>
-  );
-}
-
-// Stored items for one lost report: same category first, others below.
-function MatchPicker({ report, onMatched }) {
-  const { data, loading, error } = useApi(() => getMatchCandidates(report.id_laporan_hilang), [report.id_laporan_hilang]);
-  const [busy, setBusy] = useState(null);
-  const [actionError, setActionError] = useState('');
-
-  async function match(item) {
-    setBusy(item.id_barang);
-    setActionError('');
-    try {
-      await notifyOwner(report.id_laporan_hilang, item.id_barang);
-      onMatched(item);
-    } catch (err) {
-      setActionError(err.message);
-      setBusy(null);
-    }
-  }
-
-  const items = data?.items ?? [];
-  const same = items.filter((i) => i.same_category);
-  const other = items.filter((i) => !i.same_category);
-
-  const list = (rows) => rows.map((i) => (
-    <li key={i.id_barang} className="picker-row">
-      <Thumb src={i.foto} alt={i.nama_barang} className="thumb-sm" />
-      <div className="action-text">
-        <strong>{i.nama_barang}</strong>
-        <span className="muted">
-          {i.nama_kategori} · found {formatDate(i.tanggal_ditemukan) || '–'}{i.lokasi_ditemukan ? ` at ${i.lokasi_ditemukan}` : ''}
-        </span>
-        {i.deskripsi && <span className="picker-features">Features: {i.deskripsi}</span>}
-      </div>
-      <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => match(i)}>
-        {busy === i.id_barang ? 'Matching…' : 'Match'}
-      </button>
-    </li>
-  ));
-
-  return (
-    <div className="picker" role="region" aria-label={`Stored items for ${report.nama_barang}`}>
-      <p className="picker-head">Pick the stored item that belongs to {report.nama_mahasiswa}. The owner is notified in the app.</p>
-      {actionError && <p className="field-error" role="alert">{actionError}</p>}
-      {loading && <Loading />}
-      {error && <LoadError what="the stored items" error={error} />}
-      {!loading && !error && items.length === 0 && <p className="muted">No stored items are available to match.</p>}
-      {same.length > 0 && (<><h3>Same category ({report.nama_kategori})</h3><ul>{list(same)}</ul></>)}
-      {other.length > 0 && (<><h3>Other categories</h3><ul>{list(other)}</ul></>)}
-    </div>
   );
 }

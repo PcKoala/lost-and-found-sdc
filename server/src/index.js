@@ -1,4 +1,5 @@
 import express from 'express';
+import messages from './routes/messages.js';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { config } from './config.js';
@@ -7,6 +8,7 @@ import authRoutes from './routes/auth.js';
 import publicRoutes from './routes/public.js';
 import studentRoutes from './routes/student.js';
 import adminRoutes from './routes/admin.js';
+import claimFileRoutes from './routes/claims.js';
 import { UPLOAD_DIR } from './uploads.js';
 
 const app = express();
@@ -38,16 +40,20 @@ app.get('/health', async (_req, res) => {
   }
 });
 
-// Uploaded photos. nosniff: browsers must not guess another type than the one we checked.
+// Public photos (reports, items). Claim proof photos are NOT here: they are in server/uploads-private/
+// and only served by /api/claims/:id/proof-photo after a session check.
+// nosniff: browsers must not guess another type than the one we checked.
 app.use('/uploads', express.static(UPLOAD_DIR, {
   index: false, dotfiles: 'deny', fallthrough: false, maxAge: '7d',
   setHeaders: (res) => res.set('X-Content-Type-Options', 'nosniff'),
 }));
 
 app.use('/api/auth', authRoutes);
+app.use('/api/messages', messages);
 app.use('/api', publicRoutes);
 app.use('/api/students', studentRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/claims', claimFileRoutes);
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
 

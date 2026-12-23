@@ -1,3 +1,5 @@
+export const HistoryIcon = () => <NavIcon d="M13 2a10 10 0 1 1-9.2 14h3.4A7 7 0 1 0 6.6 9H10l-5 5-5-5h3.5A10 10 0 0 1 13 2ZM12 7h2v5l3 2-1.2 1.7L12 13z" />;
+
 // SVG icons copied from the mockup.
 export const GridIcon = () => (
   <svg aria-hidden="true" width="20" height="20" viewBox="0 0 22 22" fill="#212529">

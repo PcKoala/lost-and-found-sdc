@@ -119,15 +119,16 @@ INSERT INTO laporan_kehilangan (id_laporan_hilang, nim, id_barang, id_kategori, 
 -- Claims (7). id_staff is set once staff approve or reject.
 -- tanggal_serah_terima is set when the owner collects the item.
 -- ---------------------------------------------------------------------
+-- bukti_foto: optional proof photo (stored file name in server/uploads-private/), NULL = none.
 INSERT INTO klaim (id_klaim, nim, id_barang, id_staff, tanggal_klaim, bukti_kepemilikan, status_klaim, tanggal_serah_terima,
-                   ciri_khusus, waktu_lokasi_hilang) VALUES
-  (1, '2700000101', 1, 1,    '2026-09-09', 'Photo of the wallet in my gallery',    'disetujui', '2026-09-10', 'Scratch on the front, transit card inside', '7 Sep, canteen at lunch'),
-  (2, '2700000106', 3, 2,    '2026-10-03', 'Old photo with the bottle',            'disetujui', '2026-10-08', 'Cat sticker near the cap',                  '1 Oct, classroom B402'),
-  (3, '2700000103', 4, 1,    '2026-10-12', 'Spare key with the same tag',          'disetujui', NULL,         'Silver engraved tag, red rubber cover',     '9 Oct, basement parking'),
-  (4, '2700000104', 2, 2,    '2026-09-20', 'Receipt for a different brand',        'ditolak',   NULL,         'Black case',                                '18 Sep, library'),
-  (5, '2700000105', 7, NULL, '2026-11-20', 'Photo of my exam desk with the calculator', 'diperiksa', NULL,    'Initials on the back',                      '17 Nov, lab 601'),
-  (6, '2700000102', 6, 2,    '2026-11-06', 'Name and photo match the card',        'disetujui', NULL,         'Green lanyard with a keyring',              '4 Nov, main lobby'),
-  (7, '2700000102', 2, NULL, '2026-12-04', 'Purchase receipt from the store app',  'diperiksa', NULL,         'Star sticker on the case',                  '3 Dec, library');
+                   ciri_khusus, waktu_lokasi_hilang, bukti_foto) VALUES
+  (1, '2700000101', 1, 1,    '2026-09-09', 'Photo of the wallet in my gallery',    'disetujui', '2026-09-10', 'Scratch on the front, transit card inside', '7 Sep, canteen at lunch',  'bukti-klaim-01.jpg'),
+  (2, '2700000106', 3, 2,    '2026-10-03', 'Old photo with the bottle',            'disetujui', '2026-10-08', 'Cat sticker near the cap',                  '1 Oct, classroom B402',    NULL),
+  (3, '2700000103', 4, 1,    '2026-10-12', 'Spare key with the same tag',          'disetujui', NULL,         'Silver engraved tag, red rubber cover',     '9 Oct, basement parking',  NULL),
+  (4, '2700000104', 2, 2,    '2026-09-20', 'Receipt for a different brand',        'ditolak',   NULL,         'Black case',                                '18 Sep, library',          NULL),
+  (5, '2700000105', 7, NULL, '2026-11-20', 'Photo of my exam desk with the calculator', 'diperiksa', NULL,    'Initials on the back',                      '17 Nov, lab 601',          'bukti-klaim-05.jpg'),
+  (6, '2700000102', 6, 2,    '2026-11-06', 'Name and photo match the card',        'disetujui', NULL,         'Green lanyard with a keyring',              '4 Nov, main lobby',        NULL),
+  (7, '2700000102', 2, NULL, '2026-12-04', 'Purchase receipt from the store app',  'diperiksa', NULL,         'Star sticker on the case',                  '3 Dec, library',           NULL);
 
 -- ---------------------------------------------------------------------
 -- Move the serial sequences past the fixed ids, so new rows get free ids.

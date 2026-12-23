@@ -1,5 +1,26 @@
 /* Styles copied from the mockup (mockup/*.html). Colors, sizes and weights match it 1:1. */
 body { margin: 0; }
+.history { margin-top: 12px; }
+.history-entry { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; border-top: 1px solid #dedede; padding-top: 14px; }
+.history-info { flex: 1 1 200px; min-width: 0; display: grid; gap: 5px; overflow-wrap: anywhere; }
+.report-chat { min-width: 0; }
+.report-chat .btn { box-sizing: border-box; padding: 0 18px; gap: 8px; line-height: 1.4; }
+.btn.chat-toggle { color: #075d88; background: #fff; border: 1px solid #85bcd6; }
+.btn.chat-toggle:hover, .btn.chat-toggle[aria-expanded=true] { background: #e3f2fa; border-color: #0790d4; }
+.chat-count { background: #075d88; color: white; font-size: 12px; border-radius: 12px; padding: 1px 6px; }
+.lost-row .chat-body { flex: 1 1 100%; min-width: 0; margin-left: auto; }
+.chat-body { font-size: 14px; line-height: 1.5; }
+@media (max-width: 560px) {
+  .report-chat { width: 100%; }
+  .report-chat .btn { flex: 1 1 auto; padding: 0 12px; }
+}
+.chat-body { background: #f5f7f9; padding: 12px; margin-top: 6px; border-radius: 8px; max-width: 520px; }
+.chat-body [role=log] { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
+.bubble { background: white; padding: 8px 12px; border-radius: 10px; align-self: flex-start; max-width: 80%; overflow-wrap: anywhere; flex-shrink: 0; }
+.bubble.mine { align-self: flex-end; background: #e3f0fa; }
+.bubble small { display: block; color: #475867; margin-bottom: 3px; }
+.chat-body form { display: flex; gap: 8px; margin-top: 8px; }
+.chat-body input { flex: 1; min-width: 0; border: 1px solid #bccbd3; border-radius: 5px; padding: 8px; font: inherit; }
 strong, h1, h2, legend, label { font-weight: 500; }
 a { color: #0790D4; }
 a:hover { color: #014769; }
@@ -200,6 +221,10 @@ textarea.input { padding: 8px 10px; resize: vertical; }
 .claim-card { padding: 20px; flex: 1 1 340px; display: flex; flex-direction: column; gap: 16px; }
 .claim-card h2 { margin: 0; font-size: 18px; }
 .claim-form { display: flex; flex-direction: column; gap: 16px; }
+.proof-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; }
+.proof-link { display: inline-block; width: fit-content; line-height: 0; }
+.proof-img { width: 160px; height: 110px; object-fit: cover; border-radius: 4px; border: 1px solid #DADADA; }
+.proof-img-sm { width: 80px; height: 52px; object-fit: cover; border-radius: 4px; border: 1px solid #DADADA; }
 
 /* ---------- My Status ---------- */
 .status-row { padding: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
@@ -231,14 +256,6 @@ textarea.input { padding: 8px 10px; resize: vertical; }
 .lost-filters { padding: 0; }
 .lost-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; }
 .lost-meta .badge { font-size: 12px; padding: 2px 10px; }
-.picker { flex: 1 1 100%; background: #F8FAFB; border: 1px solid #E3E7EA; border-radius: 6px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
-.picker-head { margin: 0; font-size: 13px; color: #495057; }
-.picker h3 { margin: 6px 0 0; font-size: 13px; font-weight: 500; color: #6C757D; }
-.picker ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.picker-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #E3E7EA; }
-.picker-row:first-child { border-top: 0; }
-.picker-row .btn-sm { align-self: center; }
-.picker-features { font-size: 12px; color: #495057; }
 
 @media (max-width: 640px) {
   .form-panel { padding: 20px; }

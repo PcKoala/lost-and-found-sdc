@@ -1,20 +1,23 @@
 import { useEffect, useState } from 'react';
 import {
-  acceptFoundReport, approveClaim, dismissMatch, emitDataChange, getActionItems, getDashboardStats,
-  markCollected, notifyOwner, rejectClaim, rejectFoundReport,
+  acceptFoundReport, approveClaim, emitDataChange, getActionItems, getDashboardStats,
+  markCollected, rejectClaim, rejectFoundReport,
 } from '../api';
 import { useApi } from '../hooks/useApi.js';
 import { formatDate } from '../utils/date.js';
-import { LoadError, Loading, Page, Thumb } from '../components/ui.jsx';
+import { Badge, LoadError, Loading, Page, ProofPhoto, Thumb } from '../components/ui.jsx';
 import LostReportsPanel from '../components/LostReportsPanel.jsx';
 
 // New reports from students show up without a manual refresh.
 const REFRESH_MS = 15000;
 
+// The claimant's proof photo (private: only staff and the claimant can load it), or 'None'.
+const proofPhoto = (t) => (t.bukti_foto_url ? <ProofPhoto src={t.bukti_foto_url} /> : 'None');
+
 // How each kind of task looks and which buttons it gets.
 const TASKS = {
   found: (t) => ({
-    title: `Found: ${t.nama_barang.toLowerCase()}`,
+    title: t.nama_barang,
     subtitle: `Reported by ${t.pelapor}${t.diserahkan_ke_sdc ? '' : ' · not yet delivered to SDC'}`,
     details: [
       ['Category', t.nama_kategori], ['Date found', formatDate(t.tanggal_ditemukan)],
@@ -25,25 +28,12 @@ const TASKS = {
       ['Reject', () => rejectFoundReport(t.id_laporan_temuan)],
     ],
   }),
-  match: (t) => ({
-    title: `Match: ${t.nama_barang.toLowerCase()}`,
-    subtitle: `Similar to a lost report by ${t.pemilik}`,
-    details: [
-      ['Lost report', `${t.lost.nama_barang} · ${t.lost.lokasi_kehilangan} · ${formatDate(t.lost.tanggal_kehilangan)}`],
-      ['Owner says', t.lost.deskripsi], ['Item features', t.deskripsi_barang],
-    ],
-    actions: [
-      ['Notify owner', () => notifyOwner(t.id_laporan_hilang, t.id_barang), true,
-        `${t.pemilik} was notified in the app (My Status). No email or WhatsApp is sent.`],
-      ['Reject', () => dismissMatch(t.id_laporan_hilang, t.id_barang)],
-    ],
-  }),
   claim: (t) => ({
     title: `Claim: ${t.nama_barang.toLowerCase()}`,
     subtitle: `Submitted by ${t.pengklaim}`,
     details: [
       ['Owner knows', t.ciri_khusus], ['Lost', t.waktu_lokasi_hilang],
-      ['Proof', t.bukti_kepemilikan], ['Item features', t.deskripsi_barang],
+      ['Proof', t.bukti_kepemilikan], ['Proof photo', proofPhoto(t)], ['Item features', t.deskripsi_barang],
     ],
     actions: [
       ['Approve claim', () => approveClaim(t.id_klaim), true],
@@ -53,8 +43,8 @@ const TASKS = {
   handover: (t) => ({
     title: `Handover: ${t.nama_barang.toLowerCase()}`,
     subtitle: `Claim by ${t.pengklaim} approved, waiting for pickup`,
-    details: [['Proof', t.bukti_kepemilikan]],
-    actions: [['Mark as collected', () => markCollected(t.id_klaim), true]],
+    details: [['Proof', t.bukti_kepemilikan], ['Proof photo', proofPhoto(t)]],
+    actions: [['Mark as returned to owner', () => markCollected(t.id_klaim), true, `${t.nama_barang} was returned to the owner.`]],
   }),
 };
 
@@ -119,7 +109,7 @@ export default function Admin() {
             <div key={t.key} className="action-row">
               <Thumb src={t.foto} className="thumb-sm" />
               <div className="action-text">
-                <strong>{view.title}</strong>
+                <strong><Badge tone="blue">Found</Badge> {view.title}</strong>
                 <span className="muted">{view.subtitle}</span>
                 <details className="details">
                   <summary>Show details</summary>
@@ -132,8 +122,7 @@ export default function Admin() {
                 {view.actions.map(([label, action, primary, done]) => (
                   <button key={label} type="button" disabled={busy === t.key}
                     className={`btn ${primary ? 'btn-primary' : 'btn-outline'}`}
-                    onClick={() => run(t.key, action, done)}
-                    title={label === 'Notify owner' ? 'In-app notification only (no email or WhatsApp)' : undefined}>
+                    onClick={() => run(t.key, action, done)}>
                     {label}
                   </button>
                 ))}

@@ -2,9 +2,11 @@
 
 export function lostStatus(report) {
   switch (report.status_laporan) {
-    case 'cocok': return { label: 'Match Found', tone: 'blue', text: 'SDC notified you: a matching item is stored at SDC.', link: `/barang/${report.id_barang}`, linkText: 'Submit a claim' };
+    case 'cocok':
+      if (!report.id_barang) return { label: 'Found', tone: 'blue', text: 'SDC found your item. Visit SDC with proof of ownership.' };
+      return { label: 'Found', tone: 'blue', text: 'SDC notified you: a matching item is stored at SDC.', link: `/barang/${report.id_barang}`, linkText: 'Submit a claim' };
     case 'selesai': return { label: 'Completed', tone: 'green', text: 'Item returned to you' };
-    default: return { label: 'Searching', tone: 'orange', text: 'Lost report, no match yet' };
+    default: return { label: 'Searching', tone: 'orange', text: 'SDC is looking for your item' };
   }
 }
 

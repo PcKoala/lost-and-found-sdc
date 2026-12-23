@@ -3,9 +3,9 @@
 import { Router } from 'express';
 import { query, withTransaction } from '../db.js';
 import { requireStaff } from '../auth.js';
-import { FIRST_PHOTO, HttpError, escapeLike, toId } from '../http.js';
+import { FIRST_PHOTO, HttpError, PROOF_PHOTO_URL, escapeLike, toId } from '../http.js';
 import { assertMove } from '../transitions.js';
-import { Validator, todayCampus } from '../validate.js';
+import { todayCampus } from '../validate.js';
 
 const router = Router();
 router.use(requireStaff);
@@ -51,86 +51,27 @@ router.get('/lost-reports', async (req, res) => {
   res.json(rows);
 });
 
-// Items a lost report can be matched with by hand: stored at SDC, not matched to another
-// lost report, and not found by the same student. Same category first, then newest.
-// POST /matches (below) checks all of this again inside its transaction.
-router.get('/lost-reports/:id/candidates', async (req, res) => {
-  const id = toId(req.params.id);
-  const { rows: lost } = await query(`SELECT nim, id_kategori, status_laporan FROM laporan_kehilangan WHERE id_laporan_hilang = $1`, [id]);
-  if (!lost[0]) throw new HttpError(404, 'Lost report not found.');
-  const { rows } = await query(
-    `SELECT b.id_barang, b.nama_barang, b.deskripsi, b.id_kategori, k.nama_kategori, ${FIRST_PHOTO} AS foto,
-            lt.tanggal_ditemukan, lt.lokasi_ditemukan, (b.id_kategori = $2) AS same_category
-     FROM barang b
-     JOIN laporan_temuan lt ON lt.id_laporan_temuan = b.id_laporan_temuan
-     JOIN kategori_barang k ON k.id_kategori = b.id_kategori
-     WHERE b.status_barang = 'tersimpan' AND lt.nim <> $1
-       AND NOT EXISTS (SELECT 1 FROM laporan_kehilangan x WHERE x.id_barang = b.id_barang)
-     ORDER BY (b.id_kategori = $2) DESC, lt.tanggal_ditemukan DESC NULLS LAST, b.id_barang DESC`,
-    [lost[0].nim, lost[0].id_kategori],
-  );
-  res.json({ status_laporan: lost[0].status_laporan, items: rows });
-});
-
-// --- match suggestions: an open lost report and a stored, unmatched item of the same
-// category whose names share a meaningful word, found by someone other than the owner.
-const IGNORE = new Set(['the', 'and', 'with', 'black', 'white', 'blue', 'red', 'green', 'gray', 'grey',
-  'brown', 'pink', 'yellow', 'silver', 'gold', 'purple', 'orange', 'small', 'big']);
-const words = (text) => text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !IGNORE.has(w));
-
-async function matchSuggestions() {
-  const [lost, items] = await Promise.all([
-    query(`SELECT l.id_laporan_hilang, l.nim, l.id_kategori, l.nama_barang, l.tanggal_kehilangan,
-                  l.lokasi_kehilangan, l.deskripsi, m.nama_mahasiswa
-           FROM laporan_kehilangan l JOIN mahasiswa m ON m.nim = l.nim
-           WHERE l.status_laporan = 'dicari' AND l.id_barang IS NULL`),
-    query(`SELECT b.id_barang, b.id_kategori, b.nama_barang, b.deskripsi, lt.nim AS finder, ${FIRST_PHOTO} AS foto
-           FROM barang b JOIN laporan_temuan lt ON lt.id_laporan_temuan = b.id_laporan_temuan
-           WHERE b.status_barang = 'tersimpan'
-             AND NOT EXISTS (SELECT 1 FROM laporan_kehilangan x WHERE x.id_barang = b.id_barang)`),
-  ]);
-  const tasks = [];
-  for (const l of lost.rows) {
-    const lostWords = new Set(words(l.nama_barang));
-    for (const b of items.rows) {
-      if (l.nim === b.finder || l.id_kategori !== b.id_kategori) continue;
-      if (!words(b.nama_barang).some((w) => lostWords.has(w))) continue;
-      tasks.push({
-        type: 'match', key: `match-${l.id_laporan_hilang}-${b.id_barang}`,
-        id_laporan_hilang: l.id_laporan_hilang, id_barang: b.id_barang,
-        nama_barang: b.nama_barang, foto: b.foto, pemilik: l.nama_mahasiswa, deskripsi_barang: b.deskripsi,
-        lost: {
-          nama_barang: l.nama_barang, tanggal_kehilangan: l.tanggal_kehilangan,
-          lokasi_kehilangan: l.lokasi_kehilangan, deskripsi: l.deskripsi,
-        },
-      });
-    }
-  }
-  return tasks;
-}
-
-// Everything staff must act on: new found reports, match suggestions, claims, handovers.
+// Staff tasks: found reports, claims and handovers.
 router.get('/tasks', async (_req, res) => {
   const claimSql = (where) => `
     SELECT k.id_klaim, k.tanggal_klaim, k.ciri_khusus, k.waktu_lokasi_hilang, k.bukti_kepemilikan,
+           ${PROOF_PHOTO_URL} AS bukti_foto_url,
            b.nama_barang, b.deskripsi AS deskripsi_barang, ${FIRST_PHOTO} AS foto, m.nama_mahasiswa AS pengklaim
     FROM klaim k JOIN barang b ON b.id_barang = k.id_barang JOIN mahasiswa m ON m.nim = k.nim
     WHERE ${where} ORDER BY k.id_klaim`;
 
-  const [found, matches, claims, handovers] = await Promise.all([
+  const [found, claims, handovers] = await Promise.all([
     query(`SELECT l.id_laporan_temuan, l.nama_barang, l.foto, l.diserahkan_ke_sdc, l.tanggal_ditemukan,
                   l.lokasi_ditemukan, l.deskripsi, k.nama_kategori, m.nama_mahasiswa AS pelapor
            FROM laporan_temuan l
            JOIN kategori_barang k ON k.id_kategori = l.id_kategori JOIN mahasiswa m ON m.nim = l.nim
            WHERE l.status_laporan = 'menunggu' ORDER BY l.dibuat_pada`),
-    matchSuggestions(),
     query(claimSql(`k.status_klaim = 'diperiksa'`)),
     query(claimSql(`k.status_klaim = 'disetujui' AND k.tanggal_serah_terima IS NULL`)),
   ]);
 
   res.json([
     ...found.rows.map((r) => ({ type: 'found', key: `found-${r.id_laporan_temuan}`, ...r })),
-    ...matches,
     ...claims.rows.map((r) => ({ type: 'claim', key: `claim-${r.id_klaim}`, ...r })),
     ...handovers.rows.map((r) => ({ type: 'handover', key: `handover-${r.id_klaim}`, ...r })),
   ]);
@@ -198,30 +139,20 @@ router.post('/found-reports/:id/reject', async (req, res) => {
   res.json({ ok: true });
 });
 
-// Match a lost report with a stored item (Dicocokkan) and notify the owner.
-// Used by both the suggested matches and the manual "Match with stored item" picker.
-// The notification is IN-APP ONLY: the lost report becomes 'cocok', which My Status shows
-// as "SDC found a match" with a link to claim. No email or WhatsApp is sent.
-router.post('/matches', async (req, res) => {
-  const v = new Validator(req.body);
-  v.id('id_laporan_hilang', 'Lost report');
-  v.id('id_barang', 'Item');
-  const d = v.done();
-  await withTransaction(async (c) => {
-    const item = await lockItem(c, d.id_barang);
-    const lost = await lockOne(c, `SELECT * FROM laporan_kehilangan WHERE id_laporan_hilang = $1 FOR UPDATE`,
-      [d.id_laporan_hilang], 'Lost report not found.');
-    assertMove('lost_report', lost.status_laporan, 'cocok');
-    if (item.status_barang !== 'tersimpan') throw new HttpError(409, 'Only items stored at SDC can be matched.');
-    const { rowCount: taken } = await c.query(`SELECT 1 FROM laporan_kehilangan WHERE id_barang = $1`, [d.id_barang]);
-    if (taken) throw new HttpError(409, 'This item is already matched to another lost report.');
-    const { rows } = await c.query(`SELECT nim FROM laporan_temuan WHERE id_laporan_temuan = $1`, [item.id_laporan_temuan]);
-    if (rows[0]?.nim === lost.nim) throw new HttpError(409, 'The owner reported finding this item themselves.');
-    await c.query(`UPDATE laporan_kehilangan SET id_barang = $2, status_laporan = 'cocok' WHERE id_laporan_hilang = $1`,
-      [d.id_laporan_hilang, d.id_barang]);
+// Direct recovery never guesses which inventory item belongs to the reporter.
+// Previously linked reports still go through the existing claim handover.
+for (const [action, from, to] of [['found', 'dicari', 'cocok'], ['return', 'cocok', 'selesai']]) {
+  router.post('/lost-reports/:id/' + action, async (req, res) => {
+    const id = toId(req.params.id);
+    assertMove('lost_report', from, to);
+    const { rowCount } = await query(
+      `UPDATE laporan_kehilangan SET status_laporan = $2
+       WHERE id_laporan_hilang = $1 AND status_laporan = $3 AND id_barang IS NULL`,
+      [id, to, from]);
+    if (!rowCount) throw new HttpError(409, 'Report changed or linked to a claim. Refresh the dashboard.');
+    res.json({ status_laporan: to });
   });
-  res.json({ ok: true, notified: 'in-app' });
-});
+}
 
 // Approve a claim (Memproses): claim -> disetujui, item tersimpan -> diklaim,
 // other open claims on the item -> ditolak, and a lost report of ANOTHER student that was

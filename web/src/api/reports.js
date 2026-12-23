@@ -4,6 +4,8 @@
 import { http } from './http.js';
 import { emitDataChange } from './events.js';
 
+export const getHistory = () => http('/api/students/history');
+
 function toForm(data, flags) {
   const form = new FormData();
   for (const key of ['nama_barang', 'id_kategori', 'tanggal', 'lokasi', 'deskripsi', 'no_hp']) {

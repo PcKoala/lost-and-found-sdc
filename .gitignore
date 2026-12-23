@@ -14,6 +14,9 @@ coverage/
 # Uploaded photos (user data). Keep the empty folder via .gitkeep.
 server/uploads/*
 !server/uploads/.gitkeep
+# Claim proof photos (private, never served statically).
+server/uploads-private/*
+!server/uploads-private/.gitkeep
 
 # Logs
 logs/

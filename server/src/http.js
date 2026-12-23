@@ -24,3 +24,8 @@ export const escapeLike = (s) => s.replace(/[\\%_]/g, '\\$&');
 
 // SQL fragment: the first photo of barang b, or NULL.
 export const FIRST_PHOTO = `(SELECT f.nama_file FROM foto_barang f WHERE f.id_barang = b.id_barang ORDER BY f.id_foto LIMIT 1)`;
+
+// SQL fragment: the protected URL of claim k's proof photo, or NULL. The stored file name
+// (k.bukti_foto) never leaves the server. Use only in staff routes and the claimant's own claims.
+export const PROOF_PHOTO_URL = `CASE WHEN k.bukti_foto IS NULL THEN NULL
+  ELSE '/api/claims/' || k.id_klaim || '/proof-photo' END`;

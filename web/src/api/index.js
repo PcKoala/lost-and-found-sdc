@@ -7,7 +7,7 @@ export { createLostReport, createFoundReport } from './reports.js';
 export { createClaim, getMyClaimFor, getMyStatus } from './claims.js';
 export {
   getDashboardStats, getActionItems, acceptFoundReport, rejectFoundReport,
-  notifyOwner, dismissMatch, approveClaim, rejectClaim, markCollected, getLostReports, getMatchCandidates,
+  markLostFound, returnLostItem, approveClaim, rejectClaim, markCollected, getLostReports,
 } from './admin.js';
 export { getLostItems } from './lostItems.js';
 export { getNotificationCount } from './notifications.js';

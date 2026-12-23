@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { brand } from '../utils/role.js';
-import { BriefcaseIcon, DashboardIcon, DocIcon, LostIcon, SmileIcon } from './icons.jsx';
+import { BriefcaseIcon, DashboardIcon, DocIcon, HistoryIcon, LostIcon, SmileIcon } from './icons.jsx';
 
 // `match`: paths that highlight the link (Item Detail highlights Found Items, etc.)
 const STUDENT_NAV = [
@@ -10,6 +10,7 @@ const STUDENT_NAV = [
   { to: '/hilang', label: 'Lost Items', Icon: LostIcon, match: (p) => p === '/hilang' },
   { to: '/lapor', label: 'Report', Icon: DocIcon, match: (p) => p === '/lapor' || p === '/temuan' },
   { to: '/status', label: 'My Status', Icon: DashboardIcon, match: (p) => p === '/status' },
+  { to: '/history', label: 'History', Icon: HistoryIcon, match: (p) => p === '/history' },
 ];
 const STAFF_NAV = [
   { to: '/admin', label: 'Dashboard', Icon: DashboardIcon, match: (p) => p === '/admin' },

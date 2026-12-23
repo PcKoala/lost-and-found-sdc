@@ -44,7 +44,7 @@ The npm scripts call `node ./node_modules/...` directly because the `&` in the f
 1. Student reports a found item → `laporan_temuan.status_laporan = menunggu`.
 2. Staff **Accept item** → report `diterima`, new `barang` with `status_barang = tersimpan` (shows in Found Items). **Reject** → `ditolak`.
 3. A lost report (`dicari`) whose item name shares a word with a stored item (same category) shows as **Match**. **Notify owner** → lost report `cocok`, linked to the item; the student sees "SDC notified you… Submit a claim" in My Status. **This is an in-app notification only: no email or WhatsApp message is sent** (there is no such integration yet; `kontak_wa` only records the student's wish). **Reject** on a match hides it for this browser tab only; it reappears after a refresh (no table for rejected matches, per the ERD).
-4. Student submits a claim → `klaim.status_klaim = diperiksa`.
+4. Student submits a claim → `klaim.status_klaim = diperiksa`. The form has a text "Proof of ownership (description)" (required) and an optional "Proof photo" with preview and remove button. Staff see the photo under "Show details" of the claim; the student sees it on their claim in My Status.
 5. Staff **Approve claim** → `disetujui`, item `diklaim` (other open claims on it are rejected). **Reject** → `ditolak`.
 6. Staff **Mark as collected** (handover row) → `tanggal_serah_terima` set, item `diambil`, linked lost report `selesai`.
 
@@ -52,4 +52,4 @@ The server enforces these transitions (anything else gets a 409 with a clear mes
 
 Distinctive features (`barang.deskripsi`) are never returned by the public item endpoints; staff see them under "Show details" to verify claims. A student does see the description they wrote in their own found report.
 
-Photos: jpg, png or webp, max 5 MB, checked on the server by file content, stored in `server/uploads/`.
+Photos: jpg, png or webp, max 5 MB, checked on the server by file content, stored in `server/uploads/`. Claim proof photos are the exception: private, in `server/uploads-private/`, loaded from `/api/claims/:id/proof-photo` (staff and the claimant only), never from `/uploads`.

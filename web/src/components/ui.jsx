@@ -26,6 +26,17 @@ export function Thumb({ src, alt = '', className }) {
   );
 }
 
+// A claim's private proof photo (klaim.bukti_foto), fetched from the protected API route with the
+// session cookie. Click opens it full size in a new tab. Renders nothing when there is no photo.
+export function ProofPhoto({ src, className = 'proof-img' }) {
+  if (!src) return null;
+  return (
+    <a href={src} target="_blank" rel="noopener noreferrer" className="proof-link" title="Open proof photo">
+      <img src={src} alt="Proof of ownership photo" className={className} loading="lazy" />
+    </a>
+  );
+}
+
 // Shown while a list or page is loading.
 export function Loading({ children = 'Loading…' }) {
   return <p className="muted" role="status">{children}</p>;

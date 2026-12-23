@@ -91,7 +91,8 @@ CREATE TABLE klaim (
     CHECK (status_klaim IN ('diperiksa', 'disetujui', 'ditolak')),
   tanggal_serah_terima date,
   ciri_khusus text,                                       -- not in ERD: claim form, staff-only
-  waktu_lokasi_hilang text                                -- not in ERD: claim form, staff-only
+  waktu_lokasi_hilang text,                               -- not in ERD: claim form, staff-only
+  bukti_foto varchar(255)                                 -- not in ERD: proof photo file name (uuid.ext) in server/uploads-private/, NULL = none; staff + claimant only
 );
 
 -- Supabase exposes the public schema through its REST API. RLS on with no policies blocks
@@ -104,3 +105,13 @@ ALTER TABLE barang ENABLE ROW LEVEL SECURITY;
 ALTER TABLE laporan_kehilangan ENABLE ROW LEVEL SECURITY;
 ALTER TABLE foto_barang ENABLE ROW LEVEL SECURITY;
 ALTER TABLE klaim ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS pesan_laporan (
+  id_pesan serial PRIMARY KEY,
+  id_laporan_hilang int NOT NULL REFERENCES laporan_kehilangan(id_laporan_hilang) ON DELETE CASCADE,
+  id_staff int REFERENCES staff_sdc(id_staff), -- NULL means the reporter replied
+  isi text NOT NULL CHECK (length(trim(isi)) BETWEEN 1 AND 1000),
+  dibuat_pada timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS pesan_per_laporan ON pesan_laporan(id_laporan_hilang, id_pesan);
+ALTER TABLE pesan_laporan ENABLE ROW LEVEL SECURITY;

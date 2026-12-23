@@ -76,7 +76,7 @@ Run from the project root (or inside `server/`):
 
 | Command | What it does |
 |---|---|
-| `npm run reset-data` | **Empties everything** except the categories (`kategori_barang`): all students, staff, reports, items, photos and claims, plus every file in `server/uploads/`. Id counters restart at 1. Shows the row counts and only continues after you type `RESET`; refuses when `NODE_ENV=production`. |
+| `npm run reset-data` | **Empties everything** except the categories (`kategori_barang`): all students, staff, reports, items, photos and claims, plus every file in `server/uploads/` and `server/uploads-private/`. Id counters restart at 1. Shows the row counts and only continues after you type `RESET`; refuses when `NODE_ENV=production`. |
 | `npm run create-user` | Makes a **real account**: asks the role, the login id (NIM or staff email), the profile fields (a student's email works as a login id too; an email can be used by only one account) and the password (hidden, asked twice). Rejects duplicates. |
 | `npm run set-password -- <nim-or-email>` | Changes the password of an existing account. |
 | `npm run seed` | **Refills the demo data** (fake students, staff, items, claims) for presentations. |
@@ -116,6 +116,7 @@ Any SQL client works too (pgAdmin, DBeaver, Supabase SQL editor on an empty proj
 
 ## Good to know
 - **Notifications are in-app only.** "Notify owner" marks the lost report as matched; the student sees it in My Status. No email or WhatsApp is sent.
-- **Photos** (jpg, png, webp, max 5 MB) are stored in `server/uploads/` (git-ignored) and served by the API at `/uploads/...`. They are not in the database backups.
+- **Photos** (jpg, png, webp, max 5 MB, type checked by file content, random UUID file name; the original name is never stored) are stored in `server/uploads/` (git-ignored) and served by the API at `/uploads/...`. They are not in the database backups.
+- **Claim proof photos** (optional, same rules) are private: stored in `server/uploads-private/` (git-ignored, no static route) with only the file name in `klaim.bukti_foto`. The only way to fetch one is `GET /api/claims/:id/proof-photo`, which needs a session and allows SDC staff and the student who made that claim (anyone else gets 404). Public and other students' endpoints never include them. Existing databases need `npm run migrate -- --update` (migration `002_klaim_bukti_foto.sql`).
 - **Row Level Security** is on for every table, with no policies, so Supabase's public REST API cannot read or write them. The API connects as `postgres`, which bypasses RLS.
 - The npm scripts call `node` directly instead of npm's `.bin` shims, because the `&` in the folder name `Lost&Found` breaks those shims on Windows.
